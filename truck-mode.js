@@ -1,4 +1,4 @@
-/* 湯達人餐車版：以流水號取代桌號，前台與廚房共用最近 10 筆訂單。 */
+/* 炸職人大甲店：以流水號取代桌號，前台與廚房共用最近 10 筆訂單。 */
 (() => {
   table = 1; // 舊版購物車元件會檢查 table；畫面與 API 都不顯示／使用桌號。
   const style = document.createElement('style');
@@ -52,8 +52,8 @@
   }
 
   header = function () {
-    return '<header class="app-header"><a class="brand" href="/"><span class="seal">湯</span><div><strong>湯達人</strong><small>餐車版 QR 點餐</small></div></a><div class="header-right">' +
-      (path === '/' ? '<button type="button" class="btn small secondary" data-truck-tickets>我的流水號</button>' : '<span class="subtle">餐車營運管理</span>' + connection() + '<button class="link-button" data-action="logout">登出</button>') +
+    return '<header class="app-header"><a class="brand" href="/"><span class="seal">炸</span><div><strong>炸職人大甲店</strong><small>QR 點餐</small></div></a><div class="header-right">' +
+      (path === '/' ? '<button type="button" class="btn small secondary" data-truck-tickets>我的流水號</button>' : '<span class="subtle">大甲店營運管理</span>' + connection() + '<button class="link-button" data-action="logout">登出</button>') +
       '</div></header>';
   };
 
@@ -80,9 +80,9 @@
       '<div class="guest-layout"><aside class="categories"><div class="eyebrow">MENU</div><h3>選擇餐點</h3><div class="category-picker"><label for="category-choice">餐點分類</label><select id="category-choice">' +
       categories.map(c => '<option value="' + esc(c) + '"' + (state.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') +
       '</select></div><div class="category-foot">選好餐點後送出訂單，記下流水號，再至櫃檯結帳。</div></aside><main>' +
-      '<section class="hero"><div class="hero-copy"><div class="eyebrow">SOUP MASTER FOOD TRUCK</div><h1>湯達人餐車版<br>QR 點餐</h1><p>選好餐點・送出訂單・依流水號結帳</p><span class="pill" style="display:inline-block;margin-top:13px;background:#ffffffa8;font-size:12px">送單後請記下自己的流水號</span></div><img src="https://tb-static.uber.com/prod/image-proc/processed_images/74363da08811b237f69d99b887897bfd/a19bb09692310dfd41e49a96c424b3a6.jpeg" alt="湯達人燉湯"></section>' +
+      '<section class="hero"><div class="hero-copy"><div class="eyebrow">SOUP MASTER FOOD TRUCK</div><h1>炸職人大甲店<br>QR 點餐</h1><p>選好餐點・送出訂單・依流水號結帳</p><span class="pill" style="display:inline-block;margin-top:13px;background:#ffffffa8;font-size:12px">送單後請記下自己的流水號</span></div><img src="https://tb-static.uber.com/prod/image-proc/processed_images/74363da08811b237f69d99b887897bfd/a19bb09692310dfd41e49a96c424b3a6.jpeg" alt="炸職人大甲店"></section>' +
       '<div class="section-heading"><h2 id="menu-heading">' + esc(state.category) + '</h2><input class="search" id="search" placeholder="搜尋餐點" aria-label="搜尋餐點" value="' + esc(state.query) + '"></div>' +
-      '<div class="menu-grid" id="menu-grid">' + foodCards() + '</div><footer class="developer-credit"><span>湯達人餐車版 QR 點餐</span></footer></main>' +
+      '<div class="menu-grid" id="menu-grid">' + foodCards() + '</div><footer class="developer-credit"><span>炸職人大甲店 QR 點餐</span></footer></main>' +
       '<aside id="cart" class="cart ' + (state.drawer ? 'show' : '') + '">' + cartContent() + '</aside></div>' +
       '<button class="mobile-cart" data-action="drawer"><span>我的點餐清單・' + count + ' 項</span><strong>' + money(cartTotal()) + '</strong></button>';
   };
