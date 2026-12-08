@@ -352,9 +352,9 @@
   cashier = () => orderBoard(false);
   kitchen = () => orderBoard(true);
   qrcodes = function () {
-    const cards=[{key:'guest',title:'餐車點餐',href:'/'},{key:'cashier',title:'前台結帳',href:'/cashier'},{key:'kitchen',title:'廚房出餐',href:'/kitchen'}];
-    return pageTop('QR Code','餐車顧客使用第一張 QR Code 點餐。','<button class="btn" data-action="print">列印 QR Code</button>') +
-      '<div class="qr-grid">' + cards.map(c=>{const href=siteHref(c.href),image='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(qrSvg(href));return '<article class="qr-card"><h2>'+c.title+'</h2><img class="qrcode" src="'+image+'" alt="'+c.title+' QR Code"><p>'+esc(href)+'</p><div class="actions"><a class="btn small secondary" href="'+image+'" download="'+c.key+'.svg">下載 SVG</a><a class="btn small ghost" href="'+href+'" target="_blank" rel="noopener">開啟</a></div></article>';}).join('') + '</div>';
+    const guest={key:'guest',title:'炸職人大甲店｜掃碼點餐',href:'/'};const cards=state.role==='cashier'?[guest]:[guest,{key:'cashier',title:'前台結帳',href:'/cashier'},{key:'kitchen',title:'廚房出餐',href:'/kitchen'}];
+    return pageTop('桌牌 QR Code','顧客掃碼後即可外帶點餐，送單後至櫃檯結帳。','<button class="btn" data-action="print">列印 QR Code</button>') +
+      '<div class="qr-grid'+(cards.length===1?' guest-sign':'')+'">' + cards.map(c=>{const href=siteHref(c.href),image='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(qrSvg(href));return '<article class="qr-card"><h2>'+c.title+'</h2><img class="qrcode" src="'+image+'" alt="'+c.title+' QR Code"><p>'+esc(href)+'</p><div class="actions"><a class="btn small secondary" href="'+image+'" download="'+c.key+'.svg">下載 SVG</a><a class="btn small ghost" href="'+href+'" target="_blank" rel="noopener">開啟</a></div></article>';}).join('') + '</div>';
   };
 
   const baseRefresh=refresh;
