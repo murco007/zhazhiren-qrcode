@@ -3,6 +3,7 @@
   table = 1; // 舊版購物車元件會檢查 table；畫面與 API 都不顯示／使用桌號。
   const style = document.createElement('style');
   style.textContent = `
+    .cart-item .heat{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}.cart-item .heat button{padding:10px 14px;border:1px solid #d5ae59;background:#fff7df;color:#603410;border-radius:9px}.cart-item .heat button[aria-pressed=true]{background:#8a3017;color:white;border-color:#8a3017;font-weight:700}
     .truck-orders{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
     .truck-order{min-width:0;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
     .truck-order-head{padding:15px;background:#edf3eb;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
@@ -98,6 +99,11 @@
     const current = document.querySelector('.pickup-display');
     if (current) current.outerHTML = pickupMarkup();
   }
+  function toneBuffer(ctx,notes){
+    const rate=ctx.sampleRate,buf=ctx.createBuffer(1,Math.ceil(rate*(notes.length*.21+.2)),rate),out=buf.getChannelData(0);
+    notes.forEach((hz,k)=>{for(let j=0;j<rate*.39;j++){const s=j/rate;out[Math.floor(k*.21*rate)+j]+=.43*Math.sin(2*Math.PI*hz*s)*Math.min(1,s*100)*Math.exp(-10*s)}});
+    return buf;
+  }
   let pickupAudio;
   let pickupSound;
 
@@ -115,12 +121,7 @@
     try { navigator.vibrate?.([180, 100, 180]); } catch {}
     if (pickupAudio?.state !== 'running') return;
     try {
-      pickupSound ??= fetch(new URL('Ring10.wav', rootUrl)).then(response => {
-        if (!response.ok) throw Error('Pickup sound unavailable');
-        return response.arrayBuffer();
-      }).then(bytes => pickupAudio.decodeAudioData(bytes))
-        .catch(error => { pickupSound = null; throw error; });
-      const buffer = await pickupSound;
+      const buffer = pickupSound ??= toneBuffer(pickupAudio,[784,988,1175,988]);
       if (path !== '/' || latestRequestId !== requestId || !readyForPickup || pickupAudio.state !== 'running') return;
       const source = pickupAudio.createBufferSource();
       source.buffer = buffer;
@@ -173,35 +174,26 @@
 
   billTitle = b => b.preorder_channel === 'phone' ? '電話預購' : b.preorder_channel === 'web' ? '網路預購' : '取餐號碼 ' + String(b.pickup_serial ?? b.serial ?? b.id ?? '').padStart(4, '0') + ' · ' + diningLabel(b);
 
-  let diningMode = '';
-  let diningTable = '';
-  function diningReady() {
-    return diningMode === 'takeaway' || (diningMode === 'dine_in' && /^[1-9]\d*$/.test(diningTable) && Number.isSafeInteger(Number(diningTable)) && Number(diningTable) <= 2147483647);
+  function diningReady(){return true}
+  function diningControls(){return ''}
+  function spiceRow(x,i){
+    const current=String(x.note||'').match(/^(大辣|中辣|小辣|不辣)/)?.[1];
+    return '<div class="heat" role="group" aria-label="'+esc(x.name)+'辣度">'+['大辣','中辣','小辣','不辣'].map(v=>'<button type="button" data-spice="'+v+'" data-idx="'+i+'" aria-pressed="'+(v===current)+'">'+v+'</button>').join('')+'</div>'
   }
-  function diningControls() {
-    const radio = (value, label) => '<label><input type="radio" name="dining-mode" value="' + value + '"' + (diningMode === value ? ' checked' : '') + '> ' + label + '</label>';
-    return '<fieldset' + (busy ? ' disabled' : '') + '><legend>用餐方式（必選）</legend>' + radio('takeaway','外帶') + '　' + radio('dine_in','內用') +
-      (diningMode === 'dine_in' ? '<div><label>內用桌號 <input id="dining-table" inputmode="numeric" pattern="[1-9][0-9]*" required value="' + esc(diningTable) + '"></label></div>' : '') + '</fieldset>';
-  }
-  document.addEventListener('change', event => {
-    if (event.target.name !== 'dining-mode') return;
-    diningMode = event.target.value;
-    diningTable = '';
-    $('#cart').innerHTML = cartContent();
-    $('#dining-table')?.focus();
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-spice]');if(!b||busy)return;
+    const x=state.cart[Number(b.dataset.idx)];if(!x)return;
+    const rest=String(x.note||'').replace(/^(大辣|中辣|小辣|不辣)\s*/,'');
+    const note=(b.dataset.spice+' '+rest).trim();if(note.length>200)return toast('請先縮短備註');
+    x.note=note;persist();b.parentElement.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
+    b.parentElement.nextElementSibling.textContent='備註：'+note;
   });
-  document.addEventListener('input', event => {
-    if (event.target.id !== 'dining-table') return;
-    diningTable = event.target.value.trim();
-    $('#cart [data-action="submit"]').disabled = !diningReady() || !state.cart.length || busy || !state.online || state.cloudReady === false;
-  });
-
   cartContent = function () {
     return '<div class="cart-head"><h2>我的點餐清單</h2>' +
       (state.drawer ? '<button class="link-button" data-action="drawer">關閉</button>' : '') +
       '</div>' +
       (state.cart.length ? state.cart.map((x, i) =>
-        '<div class="cart-item"><strong>' + esc(x.name) + '</strong><div class="row"><div class="qty"><button aria-label="減少" data-qty="' + i + '" data-delta="-1">−</button><span>' + x.qty + '</span><button aria-label="增加" data-qty="' + i + '" data-delta="1">+</button></div><b>' + money(x.price * x.qty) + '</b></div><button class="link-button" data-note="' + i + '">' + (x.note ? '備註：' + esc(x.note) : '新增餐點備註') + '</button></div>'
+        '<div class="cart-item"><strong>' + esc(x.name) + '</strong><div class="row"><div class="qty"><button aria-label="減少" data-qty="' + i + '" data-delta="-1">−</button><span>' + x.qty + '</span><button aria-label="增加" data-qty="' + i + '" data-delta="1">+</button></div><b>' + money(x.price * x.qty) + '</b></div>'+spiceRow(x,i)+'<button class="link-button" data-note="' + i + '">' + (x.note ? '備註：' + esc(x.note) : '新增餐點備註') + '</button></div>'
       ).join('') : '<div class="cart-empty"><span class="empty-icon">🍲</span><strong>還沒有選餐</strong>請從餐點清單加入餐點</div>') +
       diningControls() + '<div class="cart-total row"><span>合計</span><strong class="price">' + money(cartTotal()) + '</strong></div>' +
       '<button class="btn" data-action="submit" ' + (state.cloudReady === false || !diningReady() || !state.cart.length || busy || !state.online ? 'disabled' : '') + '>' + (busy ? '送單中…' : '送出訂單') + '</button>' +
@@ -226,14 +218,14 @@
 
   submitOrder = async function () {
     if (busy || !state.cart.length || !diningReady()) return;
-    const dining = {dining_mode:diningMode, dining_table:diningMode === 'dine_in' ? Number(diningTable) : null};
+    const dining = {dining_mode:'takeaway',dining_table:null};
     busy = true; renderGuest();
     const orderItems = state.cart.map(x => ({ id:x.id, qty:x.qty, note:x.note || '', price:x.price }));
     try {
       const requestId = newId();
       const result = await api('/api/order', { requestId, items:orderItems, ...dining });
       rememberTicket(result.serial, requestId);
-      diningMode = ''; diningTable = ''; state.cart = []; persist(); state.drawer = false;
+      state.cart = []; persist(); state.drawer = false;
       modal('<div class="truck-confirm"><h2>訂單已送出</h2><p>' + esc(diningLabel(dining)) + '</p><div>請記下您的取餐號碼</div><div class="truck-confirm-number">' + esc(String(result.serial).padStart(4,'0')) + '</div><hr>' +
         orderItems.map(x => { const p=state.menu.find(y=>y.id===x.id); return '<div class="row"><span>' + esc(p?.name || '') + ' × ' + x.qty + (x.note ? '<div class="note">' + esc(x.note) + '</div>' : '') + '</span><b>' + money((p?.price || x.price) * x.qty) + '</b></div>'; }).join('') +
         '<div class="row" style="margin-top:14px"><strong>合計</strong><strong>' + money(orderItems.reduce((sum,x)=>sum+x.price*x.qty,0)) + '</strong></div><p class="checkout-reminder">訂單待付款／待櫃檯確認；確認收款後廚房才會出單</p></div><div class="modal-actions"><button class="btn" data-action="close">完成</button></div>');
@@ -287,7 +279,7 @@
   let playingOrderSound;
 
   function readOrderSoundPreference() {
-    try { return localStorage.getItem(audioPreferenceKey) === 'on'; }
+    try { return localStorage.getItem(audioPreferenceKey) !== 'off'; }
     catch { return false; }
   }
 
@@ -304,16 +296,7 @@
   async function playOrderDing() {
     if (!orderSoundEnabled || orderAudio?.state !== 'running') return;
     try {
-      if (!orderSoundBuffer) {
-        orderSoundBuffer = fetch(new URL('Ring06.wav', rootUrl))
-          .then(response => {
-            if (!response.ok) throw Error('Ring06 unavailable');
-            return response.arrayBuffer();
-          })
-          .then(bytes => orderAudio.decodeAudioData(bytes))
-          .catch(error => { orderSoundBuffer = null; throw error; });
-      }
-      const buffer = await orderSoundBuffer;
+      const buffer = orderSoundBuffer ??= toneBuffer(orderAudio,[880,660,880]);
       if (!orderSoundEnabled || orderAudio.state !== 'running' || !['/cashier','/kitchen'].includes(path)) return;
       stopOrderSound();
       const source = orderAudio.createBufferSource();
@@ -343,7 +326,7 @@
     if (orderAudio?.state === 'running' && !toggle) return;
     try {
       const Audio = window.AudioContext || window.webkitAudioContext;
-      if (!orderAudio) orderAudio = new Audio();
+      if (!orderAudio || orderAudio.state==="closed") orderAudio = new Audio();
       if (orderAudio.state !== 'running') await orderAudio.resume();
       if (toggle) await playOrderDing();
     } catch {
@@ -351,6 +334,14 @@
     }
   }, true);
 
+  window.dajiaPaidSound=async()=>{
+    if(!orderSoundEnabled||path!=='/cashier')return;
+    try{if(!orderAudio||orderAudio.state==='closed')orderAudio=new (window.AudioContext||window.webkitAudioContext)();
+      if(orderAudio.state!=='running')await orderAudio.resume();
+      if(!orderSoundEnabled)return;
+      const s=orderAudio.createBufferSource();s.buffer=toneBuffer(orderAudio,[659,988]);s.connect(orderAudio.destination);s.start()
+    }catch{toast('請點選提示音重新啟用聲音')}
+  };
   function orderBoard(kitchenView) {
     const orders=latestOrders(kitchenView);
     const title=kitchenView?'廚房出餐':'前台結帳';
